@@ -30,6 +30,18 @@ Skill 只依赖标准的 `SKILL.md` 目录格式和 Agent 实际具备的能力�
 
 支持单选、判断和多空填空。复习资料包含可筛选的 Excel、适合打印的 Word 和便于预览的 Markdown。答案由 Agent 根据题目整理，请核对不确定的题目。填写、暂存和提交是分开的操作，只有明确要求提交才会发起提交。
 
+## 结果完整性
+
+每次提取都会生成 `extraction_report.json`，记录总题数、题型分布、`complete` 状态和逐项 `issues`。命令行状态约定如下：
+
+| 退出码 | 含义 | 使用者应做什么 |
+| --- | --- | --- |
+| `0` | 结构完整，文件已写出 | 按任务继续校验、填写或导出 |
+| `2` | 已写出可用文件，但存在缺题干、异常选项或不支持题型 | 查看 `issues` 中的题号与错误码，只把已识别题目当作完整结果 |
+| `1` | 没有生成可用结果 | 按错误提示修正文件、答案或运行环境后重试 |
+
+只有格式和结构校验通过，不代表知识答案必然正确。真实页面是否填写成功，还要检查回读统计。
+
 ## 接入不同 Agent
 
 ### 支持 SKILL.md 自动发现
@@ -79,7 +91,14 @@ python scripts/install_skill.py --skills-dir "<你的Agent的skills目录>"
 
 宿主需能处理本地文件并运行 Python 3.10+。只提取题目需要 `beautifulsoup4`，导出另需 `openpyxl` 和 `python-docx`。读取页面需要浏览器 DOM 访问或本地 HTML，填写还需要在目标页面执行 JavaScript 的能力。只有聊天或截图的 Agent 仍可帮忙阅读，但无法可靠完成隐藏字段提取和页面填写。
 
-开发者可运行 `python -m unittest discover -s tests -v` 进行离线测试。
+开发者可运行以下离线检查：
+
+```bash
+python scripts/validate_skill_package.py
+python -m unittest discover -s tests -v
+```
+
+触发样例和行为评测见 [评测说明](evals/README.md)。项目选型、高星参考与采纳边界见 [开源项目调研](references/ecosystem-review.md)。
 
 ## 遇到问题
 

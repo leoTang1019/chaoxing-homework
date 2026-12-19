@@ -8,7 +8,8 @@ from pathlib import Path
 
 from test_pipeline import GOOD_ANSWERS, SAMPLE_HTML, build_fill, build_verify
 from scripts.chaoxing_wizard import run_pipeline
-from scripts.install_skill import TARGETS, install, install_at
+from scripts.install_skill import TARGETS, ignore_local_files, install, install_at
+from scripts.validate_skill_package import validate_package
 
 
 class SkillTests(unittest.TestCase):
@@ -25,11 +26,28 @@ class SkillTests(unittest.TestCase):
     def test_plain_questions_and_alternate_encoding(self):
         self.html.write_bytes(SAMPLE_HTML.encode('gb18030'))
         result = run_pipeline(self.html, self.output)
-        self.assertEqual(len(list(self.output.iterdir())), 2)
+        self.assertEqual(len(list(self.output.iterdir())), 3)
+        self.assertTrue(result['complete'])
+        report = json.loads(result['extraction_report'].read_text(encoding='utf-8'))
+        self.assertEqual(report, {'total': 3, 'counts': {'单选题': 1, '判断题': 1, '填空题': 1},
+                                  'complete': True, 'issues': []})
         text = result['questions_txt'].read_text(encoding='utf-8')
         self.assertIn('B. 任务在角色间流转', text)
         self.assertNotIn('data=', text)
         self.assertNotIn('current=', text)
+
+    def test_partial_extraction_writes_report_and_returns_exit_code_two(self):
+        self.html.write_text(SAMPLE_HTML.replace('任务流转指的是?', ''), encoding='utf-8')
+        installer = Path(__file__).resolve().parents[1] / 'scripts' / 'chaoxing_wizard.py'
+        result = subprocess.run([sys.executable, str(installer), '--html', str(self.html),
+                                 '--output', str(self.output)],
+                                capture_output=True, encoding='utf-8')
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        report = json.loads((self.output / 'extraction_report.json').read_text(encoding='utf-8'))
+        self.assertFalse(report['complete'])
+        self.assertEqual(report['total'], 3)
+        self.assertIn('missing_stem', {item['code'] for item in report['issues']})
+        self.assertTrue((self.output / 'questions.txt').is_file())
 
     def test_export_only_boolean_and_title(self):
         result = run_pipeline(self.html, self.output, self.answers, '../课:程 2.0', review_only=True)
@@ -72,7 +90,7 @@ class SkillTests(unittest.TestCase):
     def test_installed_agent_entry_from_another_directory(self):
         skill = install('codex', 'project', self.root, False, False)
         self.assertEqual({p.name for p in skill.iterdir()},
-                         {'LICENSE', 'SKILL.md', 'README.md', 'requirements.txt', 'scripts', 'references', 'agents'})
+                         {'LICENSE', 'SKILL.md', 'README.md', 'requirements.txt', 'scripts', 'references', 'agents', 'evals'})
         result = subprocess.run([sys.executable, str(skill/'scripts/chaoxing_wizard.py'),
                                  '--html', self.html.name, '--answers', self.answers.name,
                                  '--output', self.output.name, '--no-export'],
@@ -113,6 +131,23 @@ class SkillTests(unittest.TestCase):
                                 cwd=self.root, capture_output=True, encoding='utf-8')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((custom_root / 'chaoxing-homework' / 'SKILL.md').is_file())
+
+    def test_skill_package_quality_gate(self):
+        repo = Path(__file__).resolve().parents[1]
+        self.assertEqual(validate_package(repo), [])
+
+        package = self.root / 'chaoxing-homework'
+        from shutil import copytree
+        copytree(repo, package, ignore=ignore_local_files)
+        eval_path = package / 'evals' / 'evals.json'
+        evals = json.loads(eval_path.read_text(encoding='utf-8'))
+        evals['evals'][1]['id'] = evals['evals'][0]['id']
+        eval_path.write_text(json.dumps(evals), encoding='utf-8')
+        skill_path = package / 'SKILL.md'
+        skill_path.write_text(skill_path.read_text(encoding='utf-8') + '\n[broken](missing.md)\n', encoding='utf-8')
+        errors = validate_package(package)
+        self.assertTrue(any('duplicate id' in error for error in errors))
+        self.assertTrue(any('broken relative link' in error for error in errors))
 
     @unittest.skipUnless(os.environ.get('CHAOXING_TEST_BROWSER'), 'optional offline Chromium test')
     def test_offline_dom(self):

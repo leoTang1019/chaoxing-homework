@@ -12,6 +12,8 @@ questions.txt
 answers.json
 fill_homework.js
 verify_homework.js
+extraction_report.json
+evals/results/
 *_复习题库与答案.xlsx
 *_复习题库与答案.docx
 *_复习题库与答案.md

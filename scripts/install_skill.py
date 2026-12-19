@@ -53,13 +53,13 @@ TARGETS = {
     },
 }
 
-PACKAGE_FILES = {"SKILL.md", "README.md", "LICENSE", "requirements.txt", "references", "agents", "scripts"}
+PACKAGE_FILES = {"SKILL.md", "README.md", "LICENSE", "requirements.txt", "references", "agents", "scripts", "evals"}
 
 
 def ignore_local_files(directory, names):
     if Path(directory).resolve() == REPO_ROOT:
         return set(names) - PACKAGE_FILES
-    return shutil.ignore_patterns("__pycache__", "*.pyc", "*.html", "*.json", "*.js", "*.xlsx", "*.docx")(directory, names)
+    return {name for name in names if name == "__pycache__" or name.endswith(".pyc")}
 
 
 def remove_existing(path: Path) -> None:
