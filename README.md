@@ -1,129 +1,33 @@
-# Chaoxing Homework Skill
+# 学习通作业助手
 
-一个遵循 [Agent Skills](https://agentskills.io/) 开放规范的学习通/超星（Chaoxing）作业辅助 Skill：从已登录的 `mooc1.chaoxing.com` `work/dowork` 页面提取题库、校验答案、批量填入、回读验证，并导出 Excel / Word / Markdown 复习资料。
+这是一个 Agent Skill。安装后，在浏览器里登录学习通并打开具体作业，回到 Agent 聊天框说出你的需求即可。无需自己准备答案文件、打开开发者工具或输入命令。
 
-本仓库的重点是**多 Agent 适配**：`SKILL.md` 不绑定 Codex、Claude Code 或其他特定工具；Windows Edge 控制台脚本只是可选后端。
+## 第一次使用
 
-> 仅用于用户本人已获授权的课程学习与复习。不要绕过验证码、登录验证、权限控制或平台限制；提交前必须由用户明确确认。请遵守所在学校与平台的使用规则。
+在 Codex 输入 `$chaoxing-homework`，选中“学习通作业助手”，接着说一句话。也可以直接复制下面任意一条。
 
-## 特性
+- `$chaoxing-homework 帮我提取这份作业，只要题目。`
+- `$chaoxing-homework 检查我做过的题，告诉我哪里可能有错，别修改页面。`
+- `$chaoxing-homework 导出带参考答案的复习资料，不填写、不提交。`
+- `$chaoxing-homework 帮我填好这份作业并核对，先别提交。`
 
-- 标准 `SKILL.md` 目录，可直接安装到任意支持 Agent Skills 的客户端。
-- 解析学习通随机重排选项：区分内部 `data` 与页面显示字母，避免答案错位。
-- 支持单选题、判断题、填空题（含 UEditor 多空填空）。
-- 填写前校验 `answers.json`，填写后生成 DOM 回读校验脚本。
-- 导出带答案的 `.xlsx`、`.docx`、`.md` 三种复习资料。
-- 浏览器后端可替换：Playwright/CDP、DevTools Console、另存完整 HTML 或 Windows Edge 辅助脚本。
+支持单选、判断和多空填空。复习资料包含可筛选的 Excel、适合打印的 Word 和便于预览的 Markdown。答案由 Agent 根据题目整理，请核对不确定的题目。填写、暂存和提交是分开的操作，只有明确要求提交才会发起提交。
 
-## 支持哪些 Agent
+## 遇到问题
 
-原生支持 Agent Skills 的客户端可以直接使用本仓库目录，包括：
+| 情况 | 怎么做 |
+| --- | --- |
+| 找不到作业 | 打开能看到题干和选项的作业详情页，告诉 Agent 作业标题。 |
+| Agent 读不到浏览器 | 在作业页按 Ctrl+S，选择“网页，全部”，把保存的 HTML 交给可信的本地 Agent。离线可提取和导出，填写需要连接原页面。 |
+| 登录失效或出现验证码 | 在学习通页面自己完成验证，再告诉 Agent“继续”。不要发送密码或验证码。 |
+| 找不到这个 Skill | 确认安装目录里有 SKILL.md，重新打开客户端或新建对话。 |
 
-- ChatGPT & Codex
-- Claude Code / Claude
-- GitHub Copilot / VS Code
-- Cursor
-- Gemini CLI
-- OpenCode
-- Roo Code、Factory、Goose、Amp、Junie、Kiro、OpenHands、Hermes Agent、OpenClaw、TRAE、Mistral Vibe 等
+## 安装与维护
 
-推荐优先使用跨工具目录 `.agents/skills/`（适用于支持该约定的客户端），或使用内置安装器安装到各自目录：
+如果已经能选到该 Skill，直接开始使用。首次安装可将完整的 `chaoxing-homework` 文件夹放到 `~/.codex/skills/`，或让 Agent 在仓库根目录运行 `python scripts/install_skill.py --target codex`。其他客户端见 [适配说明](references/agent-adapters.md)。
 
-```bash
-python scripts/install_skill.py --target codex
-python scripts/install_skill.py --target claude
-python scripts/install_skill.py --target agents
-python scripts/install_skill.py --target copilot
-python scripts/install_skill.py --target gemini
-python scripts/install_skill.py --target opencode
-python scripts/install_skill.py --target cursor --scope project --project-dir .
-```
+宿主需能处理本地文件并运行 Python 3.10+。只提取题目需要 beautifulsoup4，导出另需 openpyxl 和 python-docx。浏览器读取、填写取决于宿主提供的能力。详细执行步骤见 [SKILL.md](SKILL.md)，开发者可运行 `python -m unittest discover -s tests -v` 进行离线测试。
 
-完整路径与适配方式见 [references/agent-adapters.md](references/agent-adapters.md)。
+仅在本人获授权的课程中使用，遵守平台和学校规则。完整网页可能包含个人信息，请保存在私有目录，勿提交到公开仓库。
 
-## 安装依赖
-
-需要 Python 3.10+：
-
-```bash
-python -m pip install -r requirements.txt
-```
-
-## 快速开始
-
-在已登录并打开目标作业页的浏览器环境中：
-
-```bash
-# 1. 保存完整渲染后的页面为 homework.html（方式见浏览器参考文档）
-# 2. 解析题目
-python scripts/parse_chaoxing_html.py homework.html .
-
-# 3. 由 Agent 按题干和选项内容求解，生成 answers.json，然后校验
-python scripts/validate_answers.py questions.json answers.json
-
-# 4. 生成页面填充脚本与回读校验脚本
-python scripts/build_fill_script.py answers.json fill_homework.js
-python scripts/build_verify_script.py answers.json verify_homework.js
-
-# 5. 在目标页面上下文执行 fill_homework.js，再执行 verify_homework.js
-# 6. 用户确认后才暂存或提交
-
-# 7. 导出复习题库
-python scripts/export_chaoxing_review.py questions.json answers.json 课程名_复习题库与答案
-```
-
-`answers.json` 格式示例：
-
-```json
-{
-  "406235439": { "answer": "B", "type": "choice" },
-  "406235629": { "answer": "true", "type": "judge" },
-  "406235693": { "answer": ["UIAbility"], "type": "fill" }
-}
-```
-
-说明：仓库自带脚本不包含自动“猜答案”逻辑，答案应由使用本 skill 的 Agent 或用户根据课程内容求解，再经过结构化校验。
-
-## 仓库结构
-
-```text
-chaoxing-homework/
-├── SKILL.md
-├── README.md
-├── LICENSE
-├── requirements.txt
-├── agents/openai.yaml              # Codex 可选 UI 元数据
-├── references/
-│   ├── agent-adapters.md           # Agent 兼容矩阵与安装路径
-│   ├── browser-automation.md       # 浏览器后端选择
-│   └── chaoxing-dom.md             # 学习通 DOM 细节与陷阱
-├── scripts/
-│   ├── parse_chaoxing_html.py
-│   ├── validate_answers.py
-│   ├── build_fill_script.py
-│   ├── build_verify_script.py
-│   ├── export_chaoxing_review.py
-│   ├── run_edge_console.ps1
-│   └── install_skill.py
-└── tests/test_pipeline.py
-```
-
-## 开发与测试
-
-```bash
-python -m unittest discover -s tests -v
-```
-
-测试使用合成 HTML，不包含真实课程或个人信息。
-
-## 隐私与安全
-
-- `homework.html`、`questions.json`、`answers.json`、`fill_homework.js` 和导出的复习资料可能包含课程内容，不要提交到公开仓库。
-- 不要把 cookie、token、账号密码写进脚本或 issue。
-- 不开发、不提供验证码绕过、未授权访问或自动重复提交功能。
-- 提交属于不可逆操作，必须由用户明确确认，并检查是否已提交。
-
-## License
-
-[MIT](LICENSE)
-
+[MIT 许可证](LICENSE)

@@ -39,6 +39,8 @@ def answer_kind(question: dict) -> str:
 
 
 def validate_answers(questions: list[dict], answers: dict) -> list[str]:
+    if not questions:
+        return ["未识别到题目，无法校验。"]
     errors: list[str] = []
     qids = [str(q.get("qid") or "") for q in questions]
     duplicate_qids = sorted({qid for qid in qids if qid and qids.count(qid) > 1})
@@ -94,15 +96,17 @@ def validate_answers(questions: list[dict], answers: dict) -> list[str]:
                 )
         elif kind == "judge":
             option_values = {opt.get("data") for opt in question.get("options", [])}
-            if not isinstance(value, str) or value not in {"true", "false"} or value not in option_values:
+            normalized = str(value).lower() if isinstance(value, bool) else value
+            if not isinstance(normalized, str) or normalized not in {"true", "false"} or normalized not in option_values:
                 errors.append(
                     f"qid={qid}: judge answer {value!r} must be 'true' or 'false' and exist in option data"
                 )
         elif kind == "fill":
             values = value if isinstance(value, list) else [value]
             blank_count = int(question.get("blanks") or 0)
-            if blank_count == 0:
-                blank_count = 1
+            if blank_count <= 0:
+                errors.append(f"qid={qid}: 缺少有效的填空数量")
+                continue
             if len(values) != blank_count:
                 errors.append(
                     f"qid={qid}: fill answer has {len(values)} value(s), expected {blank_count}"

@@ -12,13 +12,18 @@ from bs4 import BeautifulSoup
 
 
 def parse_questions(html_path: Path) -> list[dict]:
-    soup = BeautifulSoup(html_path.read_text(encoding="utf-8", errors="ignore"), "html.parser")
+    raw = html_path.read_bytes()
+    try:
+        html = raw.decode("utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig")
+    except UnicodeDecodeError:
+        html = raw.decode("gb18030")
+    soup = BeautifulSoup(html, "html.parser")
     questions: list[dict] = []
 
     for q in soup.select("div.questionLi"):
         raw_id = q.get("id", "")
-        qid = raw_id.removeprefix("question")
-        typ = q.get("typename") or ""
+        qid = raw_id.removeprefix("question") if raw_id.startswith("question") else ""
+        typ = (q.get("typename") or "").strip()
         h3 = q.find("h3")
         raw_stem = h3.get_text(" ", strip=True) if h3 else ""
 
@@ -39,14 +44,19 @@ def parse_questions(html_path: Path) -> list[dict]:
                     "text": answer_p.get_text(" ", strip=True)
                     if answer_p
                     else opt.get_text(" ", strip=True),
-                    "checked": opt.get("aria-checked") == "true",
+                    "checked": opt.get("aria-checked") == "true" or bool(span and "check_answer" in span.get("class", [])),
                 }
             )
 
-        answer_input = q.find("input", {"name": f"answer{qid}"}) if qid else None
+        answer_input = q.find("input", id=f"answer{qid}") or q.find("input", attrs={"name": f"answer{qid}"})
         answer_type_input = q.find("input", {"id": f"answertype{qid}"}) if qid else None
+        code = answer_type_input.get("value") if answer_type_input else None
+        typ = typ or {"0": "单选题", "3": "判断题", "2": "填空题"}.get(code, "")
         blanks_input = q.find("input", {"name": f"tiankongsize{qid}"}) if qid else None
-        blank_count = int(blanks_input.get("value", "0") or "0") if blanks_input else 0
+        count = (blanks_input.get("value") or "0").strip() if blanks_input else "0"
+        if not re.fullmatch(r"[0-9]{1,4}", count):
+            raise ValueError(f"第 {number} 题填空数量异常，请重新获取作业页。")
+        blank_count = int(count)
 
         current_blanks = []
         for idx in range(1, blank_count + 1):
@@ -59,7 +69,7 @@ def parse_questions(html_path: Path) -> list[dict]:
                 "number": number,
                 "qid": qid,
                 "type": typ,
-                "answer_type": answer_type_input.get("value") if answer_type_input else None,
+                "answer_type": code,
                 "stem": stem,
                 "options": options,
                 "current": answer_input.get("value") if answer_input else None,

@@ -59,6 +59,8 @@ def build_rows(questions: list[dict], answers: dict) -> list[dict]:
             raise KeyError(f"Missing answer for qid={qid} (question {q.get('number', seq)})")
         raw_answer = get_answer(answers[qid])
         typ = q["type"]
+        if typ == "判断题" and isinstance(raw_answer, bool):
+            raw_answer = str(raw_answer).lower()
         option_map = {}
         for opt in q.get("options", []):
             shown = (opt.get("shown") or "").strip()
@@ -69,10 +71,8 @@ def build_rows(questions: list[dict], answers: dict) -> list[dict]:
             "qid": qid,
             "type": typ,
             "stem": clean_stem(q.get("stem", "")),
-            "A": option_map.get("A", ""),
-            "B": option_map.get("B", ""),
-            "C": option_map.get("C", ""),
-            "D": option_map.get("D", ""),
+            **{key: option_map.get(key, "") for key in "ABCD"},
+            "options": dict(sorted(option_map.items())),
             "answer_letter": "",
             "answer_text": "",
             "quick": "",
@@ -161,8 +161,8 @@ def write_excel(rows: list[dict], out_path: Path) -> None:
         ("题量", f"{len(rows)} 题"),
         ("题型分布", "；".join(f"{k} {v} 题" for k, v in counts.items())),
         ("导出时间", datetime.now().strftime("%Y-%m-%d %H:%M")),
-        ("选项说明", "选项按页面显示顺序整理为 A/B/C/D；“答案选项”为页面显示字母，“正确答案”为对应内容。"),
-        ("判断题说明", "A 为“对”，B 为“错”；答案同时给出字母与对/错。"),
+        ("选项说明", "选项按页面显示字母排列；“答案选项”为页面显示字母，“正确答案”为对应内容。"),
+        ("判断题说明", "字母和判断内容按作业页面的实际顺序显示。"),
         ("填空题说明", "填空题答案为对应知识点关键词；多空题以“；”分隔。"),
         ("使用方法", "可在“全部题目”筛选，或使用按题型拆分的工作表和“答案速查”。"),
     ]
@@ -179,25 +179,27 @@ def write_excel(rows: list[dict], out_path: Path) -> None:
         b.border = BORDER
         ws_info.row_dimensions[ri].height = fit_height([v], [84])
 
+    letters = sorted(set("ABCD").union(*(row["options"] for row in rows)))
+    option_headers = [f"选项{letter}" for letter in letters]
     # All questions
     ws_all = wb.create_sheet("全部题目")
-    headers = ["序号", "题型", "题目", "选项A", "选项B", "选项C", "选项D", "答案选项", "正确答案"]
-    widths = [7, 10, 46, 27, 27, 27, 27, 10, 32]
+    headers = ["序号", "题型", "题目", *option_headers, "答案选项", "正确答案"]
+    widths = [7, 10, 46, *([27] * len(letters)), 10, 32]
     for col, (header, width) in enumerate(zip(headers, widths), 1):
         ws_all.cell(row=1, column=col, value=header)
         ws_all.column_dimensions[get_column_letter(col)].width = width
     for ri, r in enumerate(rows, 2):
-        vals = [r["index"], r["type"], r["stem"], r["A"], r["B"], r["C"], r["D"], r["answer_letter"], r["answer_text"]]
+        vals = [r["index"], r["type"], r["stem"], *(r["options"].get(k, "") for k in letters), r["answer_letter"], r["answer_text"]]
         for ci, value in enumerate(vals, 1):
             cell = ws_all.cell(row=ri, column=ci, value=value)
             cell.font = Font(name=FONT, size=10, color="1F1F1F")
-            cell.alignment = Alignment(vertical="top", wrap_text=True, horizontal="center" if ci in (1, 2, 8) else "left")
+            cell.alignment = Alignment(vertical="top", wrap_text=True, horizontal="center" if ci in (1, 2, len(headers)-1) else "left")
             cell.border = BORDER
             cell.fill = PatternFill("solid", fgColor="FFFFFF")
         bg, fg = TYPE_COLORS.get(r["type"], ("FFFFFF", "1F1F1F"))
         ws_all.cell(row=ri, column=2).fill = PatternFill("solid", fgColor=bg)
         ws_all.cell(row=ri, column=2).font = Font(name=FONT, size=10, bold=True, color=fg)
-        for ci in (8, 9):
+        for ci in (len(headers)-1, len(headers)):
             ws_all.cell(row=ri, column=ci).fill = PatternFill("solid", fgColor=ANS_BG)
             ws_all.cell(row=ri, column=ci).font = Font(name=FONT, size=10, bold=True, color=ANS_FG)
         ws_all.row_dimensions[ri].height = fit_height(vals, widths)
@@ -205,20 +207,20 @@ def write_excel(rows: list[dict], out_path: Path) -> None:
 
     # Single choice
     ws_single = wb.create_sheet("单选题")
-    headers_s = ["序号", "题目", "选项A", "选项B", "选项C", "选项D", "答案选项", "正确答案"]
-    widths_s = [7, 46, 27, 27, 27, 27, 10, 32]
+    headers_s = ["序号", "题目", *option_headers, "答案选项", "正确答案"]
+    widths_s = [7, 46, *([27] * len(letters)), 10, 32]
     for col, (header, width) in enumerate(zip(headers_s, widths_s), 1):
         ws_single.cell(row=1, column=col, value=header)
         ws_single.column_dimensions[get_column_letter(col)].width = width
     for ri, r in enumerate([x for x in rows if x["type"] == "单选题"], 2):
-        vals = [r["index"], r["stem"], r["A"], r["B"], r["C"], r["D"], r["answer_letter"], r["answer_text"]]
+        vals = [r["index"], r["stem"], *(r["options"].get(k, "") for k in letters), r["answer_letter"], r["answer_text"]]
         for ci, value in enumerate(vals, 1):
             cell = ws_single.cell(row=ri, column=ci, value=value)
             cell.font = Font(name=FONT, size=10, color="1F1F1F")
-            cell.alignment = Alignment(vertical="top", wrap_text=True, horizontal="center" if ci in (1, 7) else "left")
+            cell.alignment = Alignment(vertical="top", wrap_text=True, horizontal="center" if ci in (1, len(headers_s)-1) else "left")
             cell.border = BORDER
             cell.fill = PatternFill("solid", fgColor="FFFFFF")
-        for ci in (7, 8):
+        for ci in (len(headers_s)-1, len(headers_s)):
             ws_single.cell(row=ri, column=ci).fill = PatternFill("solid", fgColor=ANS_BG)
             ws_single.cell(row=ri, column=ci).font = Font(name=FONT, size=10, bold=True, color=ANS_FG)
         ws_single.row_dimensions[ri].height = fit_height(vals, widths_s)
@@ -289,6 +291,12 @@ def write_excel(rows: list[dict], out_path: Path) -> None:
                 ws_quick.cell(row=ri, column=ci).font = Font(name=FONT, size=10.5, bold=True, color=ANS_FG)
     style_sheet_header(ws_quick, headers_q, widths_q, freeze="A2")
 
+    # Treat question text, code and answers beginning with '=' as literal text.
+    for sheet in wb:
+        for row in sheet.iter_rows():
+            for cell in row:
+                if cell.data_type == "f":
+                    cell.data_type = "s"
     wb.save(out_path)
 
 
@@ -309,13 +317,8 @@ def write_markdown(rows: list[dict], out_path: Path) -> None:
         md.append("")
         for r in subset:
             md.append(f"### {r['index']}. {r['stem']}")
-            if typ == "单选题":
-                for letter in "ABCD":
-                    if r.get(letter):
-                        md.append(f"- {letter}. {r[letter]}")
-            elif typ == "判断题":
-                md.append("- A. 对")
-                md.append("- B. 错")
+            for letter, text in r["options"].items():
+                md.append(f"- {letter}. {text}")
             md.append("")
             md.append(f"**【答案】{r['quick']}**")
             md.append("")
@@ -408,21 +411,12 @@ def write_docx(rows: list[dict], out_path: Path) -> None:
             p_q.paragraph_format.space_after = Pt(1)
             p_q.paragraph_format.keep_with_next = True
             set_run_font(p_q.add_run(f"{r['index']}. {r['stem']}"), 10.5, True, "1F1F1F")
-            if typ == "单选题":
-                for letter in "ABCD":
-                    if r.get(letter):
-                        op = doc.add_paragraph()
-                        op.paragraph_format.left_indent = Cm(0.6)
-                        op.paragraph_format.space_after = Pt(0)
-                        op.paragraph_format.keep_with_next = True
-                        set_run_font(op.add_run(f"{letter}. {r[letter]}"), 10, False, "333333")
-            elif typ == "判断题":
-                for letter, text in (("A", "对"), ("B", "错")):
-                    op = doc.add_paragraph()
-                    op.paragraph_format.left_indent = Cm(0.6)
-                    op.paragraph_format.space_after = Pt(0)
-                    op.paragraph_format.keep_with_next = True
-                    set_run_font(op.add_run(f"{letter}. {text}"), 10, False, "333333")
+            for letter, text in r["options"].items():
+                op = doc.add_paragraph()
+                op.paragraph_format.left_indent = Cm(0.6)
+                op.paragraph_format.space_after = Pt(0)
+                op.paragraph_format.keep_with_next = True
+                set_run_font(op.add_run(f"{letter}. {text}"), 10, False, "333333")
             ans_p = doc.add_paragraph()
             ans_p.paragraph_format.left_indent = Cm(0.6)
             ans_p.paragraph_format.space_before = Pt(1)

@@ -14,6 +14,7 @@ from scripts.build_verify_script import build_script as build_verify
 from scripts.export_chaoxing_review import build_rows, write_docx, write_excel, write_markdown
 from scripts.parse_chaoxing_html import parse_questions
 from scripts.validate_answers import validate_answers
+from scripts.chaoxing_wizard import run_pipeline
 
 
 SAMPLE_HTML = """<!doctype html>
@@ -118,6 +119,15 @@ class PipelineTests(unittest.TestCase):
         markdown = md_path.read_text(encoding="utf-8")
         self.assertIn("任务在角色间流转", markdown)
         json.dumps(rows, ensure_ascii=False)
+
+    def test_beginner_wizard_generates_safe_local_artifacts(self) -> None:
+        answers_path = self.temp_path / "answers.json"
+        answers_path.write_text(json.dumps(GOOD_ANSWERS, ensure_ascii=False), encoding="utf-8")
+        output = self.temp_path / "output"
+        result = run_pipeline(self.html_path, output, answers_path, "演示")
+        for key in ("questions_json", "questions_txt", "fill_script", "verify_script", "xlsx", "docx", "markdown"):
+            self.assertTrue(Path(result[key]).is_file())
+        self.assertEqual(result["count"], 3)
 
 
 if __name__ == "__main__":

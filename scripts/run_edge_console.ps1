@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory = $true)]
     [string]$ScriptPath,
     [long]$WindowHandle = 0,
@@ -149,11 +149,17 @@ Set-TargetForeground $hwnd
 $prompt.SetFocus()
 Start-Sleep -Milliseconds 300
 
-$script = Get-Content -Raw -LiteralPath $ScriptPath
+if ([EdgeConsoleWin]::GetForegroundWindow() -ne $hwnd -or -not $prompt.Current.HasKeyboardFocus) {
+    throw 'Console lost focus. No script was pasted.'
+}
+$script = Get-Content -Raw -Encoding UTF8 -LiteralPath $ScriptPath
 Set-Clipboard -Value $script
 Start-Sleep -Milliseconds 250
 [System.Windows.Forms.SendKeys]::SendWait('^v')
 Start-Sleep -Milliseconds $PasteDelayMs
+if ([EdgeConsoleWin]::GetForegroundWindow() -ne $hwnd -or -not $prompt.Current.HasKeyboardFocus) {
+    throw 'Console lost focus. Check the page before continuing.'
+}
 [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
 Start-Sleep -Milliseconds $WaitMs
 
@@ -164,5 +170,5 @@ if ($result -and $result -ne $script) {
     }
     Write-Output $result
 } else {
-    Write-Output 'Console script executed; clipboard did not change.'
+    throw 'No execution result received. Check the page and Console before continuing.'
 }

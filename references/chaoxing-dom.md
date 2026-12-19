@@ -89,86 +89,13 @@
   - `status == 3`：进入 `ready2Submit()`，检查所有题目并弹出 `workPop(...)` 确认提交。
 - `confirmSubmitWork()`：序列化表单并 POST 提交；成功后调用 `submitStep()` / 关闭页面或跳转。
 
-## 3. 控制台填充脚本关键代码
+## 3. 填入与回读
 
-`build_fill_script.py` 生成的核心逻辑：
+使用本次生成的 fill_homework.js 和 verify_homework.js。填入前检查站点、页面题数、每道题的选项和编辑器。预检有错时整批停止，写入过程中遇错时可能已有部分改动。根据 issues 的题目 ID 核对原页。填空按纯文本写入，再同步到编辑器。
 
-```js
-(() => {
-  const ans = { /* qid -> internal data / true|false / fill text */ };
-  const stats = { choice: 0, fill: 0, skipped: 0, missing: 0, bad: 0 };
+## 4. 结果判定
 
-  for (const [qid, a] of Object.entries(ans)) {
-    const g = document.getElementById('question' + qid);
-    if (!g) { stats.missing++; continue; }
-    const type = document.getElementById('answertype' + qid).value;
-
-    if (type === '0' || type === '3') {
-      const span = Array.from(g.querySelectorAll('.num_option'))
-        .find(s => s.getAttribute('data') === a);
-      if (!span) { stats.bad++; continue; }
-      if (!span.classList.contains('check_answer')) {
-        span.closest('.answerBg').click();
-        stats.choice++;
-      } else {
-        stats.skipped++;
-      }
-    } else if (type === '2') {
-      const values = Array.isArray(a) ? a : [a];
-      let ok = true;
-      values.forEach((v, idx) => {
-        const editor = UE.getEditor('answerEditor' + qid + (idx + 1));
-        if (!editor) { ok = false; return; }
-        editor.setContent(v);
-        editor.sync();
-        stats.fill++;
-      });
-      if (ok) {
-        loadEditorAnswerd(qid, 2);
-        loadAnswerSheet(qid, values.join(' '));
-      } else {
-        stats.bad++;
-      }
-    }
-  }
-
-  answerContentChange();
-  copy(JSON.stringify(stats));
-  return JSON.stringify(stats);
-})()
-```
-
-## 4. 填入后的 DOM 校验
-
-在 DevTools Console 运行类似脚本，比只看答题卡更可靠：
-
-```js
-(() => {
-  const ans = window.__expectedAnswers || {};
-  const result = { objOk: 0, fillOk: 0, mismatches: [] };
-  for (const [qid, a] of Object.entries(ans)) {
-    const g = document.getElementById('question' + qid);
-    const type = document.getElementById('answertype' + qid).value;
-    if (type === '0' || type === '3') {
-      const selected = Array.from(g.querySelectorAll('.num_option'))
-        .filter(s => s.classList.contains('check_answer'))
-        .map(s => s.getAttribute('data'));
-      if (selected.length === 1 && selected[0] === a) result.objOk++;
-      else result.mismatches.push({ qid, type, expected: a, actual: selected });
-    } else if (type === '2') {
-      const editor = UE.getEditor('answerEditor' + qid + '1');
-      const raw = editor ? editor.getContent() : null;
-      const text = raw == null ? null : raw.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
-      if (text === a) result.fillOk++;
-      else result.mismatches.push({ qid, type: 'fill', expected: a, actual: text, raw });
-    }
-  }
-  copy(JSON.stringify(result));
-  return JSON.stringify(result);
-})()
-```
-
-把答案对象同时存到 `window.__expectedAnswers`，或在生成校验脚本时内联相同 `ans` 对象。预期 `objOk + fillOk == 290`，`mismatches` 为空。
+回读时逐题检查选中值和每空文本。仅在 missing 和 bad 均为 0、mismatches 为空且 objOk + fillOk 等于本次提取的题数时报告核对通过。核对通过只代表页面与答案文件一致。
 
 ## 5. Windows Edge 控制台自动化
 
@@ -213,7 +140,7 @@ public class WinFocus {
   - 正确选项 = `options.find(o => o.data === answer)`。
   - 答案字母 = `correct.shown`（不是 `answer`）。
   - 答案内容 = `correct.text`。
-- 判断题：`true` 映射 A/对，`false` 映射 B/错。
+- 判断题也按页面实际选项映射。
 - 填空题：直接取答案文本。
 
 ## 7. 常见坑

@@ -43,13 +43,13 @@ TARGETS = {
     },
 }
 
-IGNORE = shutil.ignore_patterns(
-    ".git",
-    ".pytest_cache",
-    "__pycache__",
-    "*.pyc",
-    "tests",
-)
+PACKAGE_FILES = {"SKILL.md", "README.md", "LICENSE", "requirements.txt", "references", "agents", "scripts"}
+
+
+def ignore_local_files(directory, names):
+    if Path(directory).resolve() == REPO_ROOT:
+        return set(names) - PACKAGE_FILES
+    return shutil.ignore_patterns("__pycache__", "*.pyc", "*.html", "*.json", "*.js", "*.xlsx", "*.docx")(directory, names)
 
 
 def remove_existing(path: Path) -> None:
@@ -70,6 +70,8 @@ def install(target: str, scope: str, project_dir: Path, force: bool, link: bool)
         base = project_dir.resolve() / base
     destination = base / SKILL_NAME
 
+    if destination.resolve() == REPO_ROOT or destination.resolve() in REPO_ROOT.parents:
+        raise ValueError("源目录与目标目录相同，已跳过安装。")
     if destination.exists() or destination.is_symlink():
         if not force:
             raise FileExistsError(
@@ -86,7 +88,7 @@ def install(target: str, scope: str, project_dir: Path, force: bool, link: bool)
                 f"could not create symlink at {destination}: {exc}; retry without --link"
             ) from exc
     else:
-        shutil.copytree(REPO_ROOT, destination, ignore=IGNORE)
+        shutil.copytree(REPO_ROOT, destination, ignore=ignore_local_files)
     return destination
 
 

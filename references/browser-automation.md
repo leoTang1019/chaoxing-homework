@@ -38,7 +38,7 @@ const verifyResult = await page.evaluate(verifyScriptText);
 
 1. 切换到目标作业页，打开 DevTools Console。
 2. 在页面 Console 执行 `copy(document.documentElement.outerHTML)`，读取剪贴板并保存为 `homework.html`。
-3. 用 Python 解析、求解、校验并生成 `fill_homework.js` 与 `verify_homework.js`。
+3. 由 Agent 求解，用 Python 解析、校验并生成 `fill_homework.js` 与 `verify_homework.js`。
 4. 把生成的一行脚本粘贴到 Console 执行，读取 `copy(...)` 返回的 JSON 统计。
 5. 校验通过后再暂存或提交。
 
@@ -60,7 +60,7 @@ powershell -ExecutionPolicy Bypass -File scripts/run_edge_console.ps1 `
 - 用 `SwitchToThisWindow` / `SetForegroundWindow` 把目标 Edge 窗口切到前台，并确认 `GetForegroundWindow()`。
 - 通过 UIA 查找顶层 `TabItem`（`BoundingRectangle.Y < 400`）并选择 Console，避免选中底部抽屉里的同名 Console。
 - 找到 Console 输入框后 `SetFocus()`，粘贴单行脚本并回车。
-- 若已打开 DevTools，可加 `-OpenDevTools`；否则先手动打开。
+- 若尚未打开 DevTools，可加 `-OpenDevTools`；若已打开则省略此参数。
 - 失败时让用户手动完成粘贴，不要盲目发送按键。
 
 ## 方式 C：保存“网页，全部”
