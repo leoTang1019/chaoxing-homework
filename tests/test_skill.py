@@ -8,7 +8,7 @@ from pathlib import Path
 
 from test_pipeline import GOOD_ANSWERS, SAMPLE_HTML, build_fill, build_verify
 from scripts.chaoxing_wizard import run_pipeline
-from scripts.install_skill import install
+from scripts.install_skill import TARGETS, install, install_at
 
 
 class SkillTests(unittest.TestCase):
@@ -81,6 +81,38 @@ class SkillTests(unittest.TestCase):
         self.assertIn('已提取 3 题', result.stdout)
         self.assertEqual(len(list(self.output.glob('*.js'))), 2)
         self.assertFalse(list(self.output.glob('*.xlsx')))
+
+    def test_common_agent_targets_and_custom_skills_directory(self):
+        self.assertTrue({'codex', 'claude', 'dsh', 'opencode', 'agents'} <= set(TARGETS))
+        dsh_skill = install('dsh', 'project', self.root, False, False)
+        self.assertEqual(dsh_skill, self.root / '.dsh' / 'skills' / 'chaoxing-homework')
+        opencode_skill = install('opencode', 'project', self.root, False, False)
+        self.assertEqual(opencode_skill, self.root / '.opencode' / 'skills' / 'chaoxing-homework')
+        custom_root = self.root / 'arbitrary-agent' / 'skills'
+        custom_skill = install_at(custom_root, False, False)
+        self.assertEqual(custom_skill, custom_root / 'chaoxing-homework')
+        for skill in (dsh_skill, opencode_skill, custom_skill):
+            self.assertTrue((skill / 'SKILL.md').is_file())
+            self.assertFalse(list(skill.rglob('*.html')))
+
+    def test_installer_rejects_destination_inside_source(self):
+        with self.assertRaises(ValueError):
+            install_at(Path(__file__).resolve().parents[1], False, False)
+
+    def test_installer_cli_supports_dsh_home_and_custom_root(self):
+        dsh_home = self.root / 'custom-dsh-home'
+        env = {**os.environ, 'DSH_HOME': str(dsh_home)}
+        installer = Path(__file__).resolve().parents[1] / 'scripts' / 'install_skill.py'
+        result = subprocess.run([sys.executable, str(installer), '--target', 'dsh'],
+                                cwd=self.root, env=env, capture_output=True, encoding='utf-8')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((dsh_home / 'skills' / 'chaoxing-homework' / 'SKILL.md').is_file())
+
+        custom_root = self.root / 'some-agent' / 'skills-root'
+        result = subprocess.run([sys.executable, str(installer), '--skills-dir', str(custom_root)],
+                                cwd=self.root, capture_output=True, encoding='utf-8')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((custom_root / 'chaoxing-homework' / 'SKILL.md').is_file())
 
     @unittest.skipUnless(os.environ.get('CHAOXING_TEST_BROWSER'), 'optional offline Chromium test')
     def test_offline_dom(self):
