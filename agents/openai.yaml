@@ -1,0 +1,4 @@
+interface:
+  display_name: "学习通作业助手"
+  short_description: "Fill, submit, and export Chaoxing homework with answers"
+  default_prompt: "帮我完成当前打开的学习通作业，并导出题库与答案。"

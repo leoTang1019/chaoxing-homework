@@ -1,0 +1,18 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Local homework data and generated artifacts may contain course/account information.
+homework.html
+homework_files/
+questions.json
+questions.txt
+answers.json
+fill_homework.js
+verify_homework.js
+*_复习题库与答案.xlsx
+*_复习题库与答案.docx
+*_复习题库与答案.md
+
