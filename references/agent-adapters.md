@@ -27,6 +27,7 @@
 说明：
 
 - DSH 文档定义的项目路径是 `.dsh/skills` 与 `.agents/skills`，用户路径是 `<dshHome>/skills` 与 `<agentsHome>/skills`。`dshHome` 默认读取 `DSH_HOME` 或 `~/.dsh`，`agentsHome` 默认读取 `DSH_AGENTS_HOME` 或 `~/.agents`。
+- DSH 桌面 preset 可能提供桌面 CUA 而没有直接页面 JavaScript 或图像输入。先检查当前 preset 与模型能力。CUA 只按 [浏览器操作](browser-automation.md) 的最后手段使用；出现用户活跃、前台拒绝、模型不支持图片或超时时遵守失败预算，不反复控制桌面。
 - OpenCode 同时兼容 `.opencode/skills`、`.claude/skills`、`.agents/skills` 以及对应全局目录。
 - `.agents/skills/` 是多个支持该约定的客户端共享位置，适合已经把个人 Skill 放在同一目录的用户。具体覆盖范围随客户端版本变化。
 - `agents/openai.yaml` 仅向 Codex/ChatGPT 提供显示名称、简介和默认提示。其他客户端可以忽略整个 `agents/` 目录。

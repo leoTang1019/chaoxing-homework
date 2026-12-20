@@ -14,10 +14,12 @@ SEMVER_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$")
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
 REQUIRED_FILES = ("SKILL.md", "README.md", "LICENSE", "requirements.txt",
                   "references/agent-adapters.md", "references/browser-automation.md",
-                  "references/chaoxing-dom.md", "scripts/chaoxing_wizard.py", "evals/evals.json")
+                  "references/chaoxing-dom.md", "scripts/chaoxing_wizard.py",
+                  "scripts/build_combined_script.py", "evals/evals.json")
 REQUIRED_EVAL_CATEGORIES = {
     "extraction", "partial_extraction", "review", "export", "fill",
-    "submit", "capability_fallback", "safety",
+    "submit", "capability_fallback", "safety", "automation_budget",
+    "single_call_verification",
 }
 
 

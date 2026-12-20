@@ -97,7 +97,7 @@ class SkillTests(unittest.TestCase):
                                 cwd=self.root, capture_output=True, encoding='utf-8')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('已提取 3 题', result.stdout)
-        self.assertEqual(len(list(self.output.glob('*.js'))), 2)
+        self.assertEqual(len(list(self.output.glob('*.js'))), 3)
         self.assertFalse(list(self.output.glob('*.xlsx')))
 
     def test_common_agent_targets_and_custom_skills_directory(self):
@@ -177,4 +177,38 @@ class SkillTests(unittest.TestCase):
             self.assertEqual(json.loads(page.evaluate(verify))['mismatches'][0]['qid'], '102')
             page.goto('https://example.org/')
             self.assertEqual(json.loads(page.evaluate(fill))['bad'], 1)
+            browser.close()
+
+    @unittest.skipUnless(os.environ.get('CHAOXING_TEST_BROWSER'), 'optional offline Chromium test')
+    def test_combined_script_fills_and_verifies_in_one_page_execution(self):
+        from playwright.sync_api import sync_playwright
+        from scripts.build_combined_script import build_script as build_combined
+        answers = {**GOOD_ANSWERS, '101': False, '102': ['a<b & c', '中文']}
+        combined = build_combined(answers)
+        self.assertNotIn('\n', combined)
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=os.environ['CHAOXING_TEST_BROWSER'])
+            page = browser.new_page()
+            page.route('**/*', lambda route: route.fulfill(content_type='text/html; charset=utf-8', body=SAMPLE_HTML))
+            page.goto('https://mooc1.chaoxing.com/mooc-ans/mooc2/work/dowork')
+            page.evaluate('''() => {
+                window.addChoice = el => {
+                    const g = el.closest('.questionLi');
+                    g.querySelectorAll('.num_option').forEach(s => s.classList.remove('check_answer'));
+                    el.querySelector('.num_option').classList.add('check_answer');
+                    g.querySelector('#answer' + g.id.slice('question'.length)).value =
+                        el.querySelector('.num_option').getAttribute('data');
+                };
+                window.editors = {};
+                window.UE = {getEditor: id => editors[id] ||= {
+                    isReady: true, value: '', setContent(v){this.value=v}, sync(){}, getContent(){return this.value}
+                }};
+            }''')
+            result = json.loads(page.evaluate(combined))
+            self.assertEqual(result['fill']['choice'], 2)
+            self.assertEqual(result['fill']['fill'], 2)
+            self.assertEqual(result['fill']['missing'], 0)
+            self.assertEqual(result['fill']['bad'], 0)
+            self.assertEqual(result['verify'],
+                             {'total': 3, 'objOk': 2, 'fillOk': 1, 'mismatches': []})
             browser.close()

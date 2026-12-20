@@ -125,7 +125,8 @@ class PipelineTests(unittest.TestCase):
         answers_path.write_text(json.dumps(GOOD_ANSWERS, ensure_ascii=False), encoding="utf-8")
         output = self.temp_path / "output"
         result = run_pipeline(self.html_path, output, answers_path, "演示")
-        for key in ("questions_json", "questions_txt", "fill_script", "verify_script", "xlsx", "docx", "markdown"):
+        for key in ("questions_json", "questions_txt", "fill_script", "verify_script", "run_script",
+                    "xlsx", "docx", "markdown"):
             self.assertTrue(Path(result[key]).is_file())
         self.assertEqual(result["count"], 3)
 

@@ -132,7 +132,8 @@ def run_pipeline(html_path: Path, out_dir: Path, answers_path: Path | None = Non
     files = {'questions_json': 'questions.json', 'questions_txt': 'questions.txt',
              'extraction_report': 'extraction_report.json'}
     if answers_path and not review_only:
-        files.update(fill_script='fill_homework.js', verify_script='verify_homework.js')
+        files.update(run_script='run_homework.js', fill_script='fill_homework.js',
+                     verify_script='verify_homework.js')
     if answers_path and export_review:
         title = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', title).strip(' .')[:80] or '学习通作业'
         prefix = f'{title}_复习题库与答案'
@@ -163,7 +164,9 @@ def run_pipeline(html_path: Path, out_dir: Path, answers_path: Path | None = Non
             review.write_docx(rows, paths['docx'])
             review.write_markdown(rows, paths['markdown'])
         if 'fill_script' in paths:
-            for key, name in [('verify_script', 'build_verify_script'), ('fill_script', 'build_fill_script')]:
+            for key, name in [('verify_script', 'build_verify_script'),
+                              ('fill_script', 'build_fill_script'),
+                              ('run_script', 'build_combined_script')]:
                 paths[key].write_text(helper(name).build_script(answers), encoding='utf-8')
         for key, path in paths.items():
             path.replace(targets[key])
